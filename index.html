@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DiffCraft — Text Diff Toolkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ========== RESET & BASE ========== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --font-body:'Space Grotesk',system-ui,sans-serif;
+  --font-mono:'JetBrains Mono','Fira Code',monospace;
+  --bg-primary:#0b0f17;
+  --bg-secondary:#111621;
+  --bg-tertiary:#171e2b;
+  --bg-input:#0d1321;
+  --border-subtle:#1e293b;
+  --border-glow:#334155;
+  --text-primary:#e2e8f0;
+  --text-secondary:#94a3b8;
+  --text-muted:#64748b;
+  --accent-blue:#4da6ff;
+  --accent-purple:#9b87f5;
+  --accent-green:#26c97f;
+  --accent-red:#f87171;
+  --gradient-hero:linear-gradient(135deg,#4da6ff,#9b87f5,#26c97f);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.3);
+  --shadow-md:0 4px 12px rgba(0,0,0,.4);
+  --shadow-glow:0 0 20px rgba(77,166,255,.12),0 0 60px rgba(77,166,255,.04);
+  --radius-sm:6px;
+  --radius-md:10px;
+  --radius-lg:16px;
+  --transition-fast:150ms cubic-bezier(.4,0,.2,1);
+  --transition-smooth:300ms cubic-bezier(.4,0,.2,1);
+}
+[data-theme="light"]{
+  --bg-primary:#f8fafc;
+  --bg-secondary:#ffffff;
+  --bg-tertiary:#f1f5f9;
+  --bg-input:#ffffff;
+  --border-subtle:#e2e8f0;
+  --border-glow:#cbd5e1;
+  --text-primary:#0f172a;
+  --text-secondary:#475569;
+  --text-muted:#94a3b8;
+  --shadow-sm:0 1px 3px rgba(0,0,0,.06);
+  --shadow-md:0 4px 16px rgba(0,0,0,.08);
+  --shadow-glow:0 0 30px rgba(77,166,255,.08);
+}
+html{scroll-behavior:smooth;font-size:16px}
+body{
+  font-family:var(--font-body);
+  background:var(--bg-primary);
+  color:var(--text-primary);
+  line-height:1.6;
+  min-height:100vh;
+  overflow-x:hidden;
+  transition:background var(--transition-smooth),color var(--transition-smooth);
+}
+
+/* ========== GRID BACKGROUND ========== */
+.grid-overlay{
+  position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(rgba(77,166,255,.025) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(77,166,255,.025) 1px,transparent 1px);
+  background-size:48px 48px;
+  mask-image:radial-gradient(ellipse 70% 60% at 50% 20%,#000 40%,transparent 70%);
+  -webkit-mask-image:radial-gradient(ellipse 70% 60% at 50% 20%,#000 40%,transparent 70%);
+}
+
+/* ========== PARTICLES ========== */
+.particles{position:fixed;inset:0;pointer-events:none;z-index:0}
+.particle{
+  position:absolute;border-radius:50%;
+  animation:floatUp linear infinite;
+  opacity:0;
+}
+@keyframes floatUp{
+  0%{transform:translateY(100vh) scale(0);opacity:0}
+  10%{opacity:.6}
+  90%{opacity:.2}
+  100%{transform:translateY(-10vh) scale(1);opacity:0}
+}
+
+/* ========== HEADER ========== */
+.header{
+  position:sticky;top:0;z-index:100;
+  background:color-mix(in srgb,var(--bg-primary) 85%,transparent);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border-subtle);
+  padding:0 2rem;height:60px;
+  display:flex;align-items:center;justify-content:space-between;
+  transition:background var(--transition-smooth),border-color var(--transition-smooth);
+}
+.header-left{display:flex;align-items:center;gap:.75rem}
+.logo{
+  font-family:var(--font-mono);font-size:1.25rem;font-weight:600;
+  background:var(--gradient-hero);-webkit-background-clip:text;
+  background-clip:text;color:transparent;
+  text-decoration:none;letter-spacing:-.5px;
+}
+.logo-cursor{
+  display:inline-block;width:2px;height:1.1em;background:var(--accent-blue);
+  margin-left:2px;vertical-align:text-bottom;
+  animation:blink 1s step-end infinite;
+}
+@keyframes blink{50%{opacity:0}}
+.header-nav{display:flex;gap:.25rem}
+.nav-link{
+  color:var(--text-secondary);text-decoration:none;
+  font-size:.875rem;font-weight:500;padding:.4rem .85rem;
+  border-radius:var(--radius-sm);
+  transition:color var(--transition-fast),background var(--transition-fast),box-shadow var(--transition-fast);
+}
+.nav-link:hover{color:var(--text-primary);background:var(--bg-tertiary)}
+.nav-link:focus-visible{
+  outline:2px solid var(--accent-blue);outline-offset:2px;
+}
+.nav-link.active{color:var(--accent-blue);background:rgba(77,166,255,.08)}
+.header-right{display:flex;align-items:center;gap:.75rem}
+.theme-toggle{
+  background:none;border:1px solid var(--border-subtle);
+  color:var(--text-secondary);width:36px;height:36px;
+  border-radius:var(--radius-sm);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.1rem;transition:all var(--transition-fast);
+}
+.theme-toggle:hover{color:var(--text-primary);border-color:var(--border-glow);box-shadow:var(--shadow-glow)}
+.theme-toggle:focus-visible{outline:2px solid var(--accent-blue);outline-offset:2px}
+.github-link{
+  color:var(--text-secondary);text-decoration:none;
+  display:flex;align-items:center;gap:.35rem;font-size:.875rem;
+  padding:.4rem .75rem;border-radius:var(--radius-sm);
+  border:1px solid var(--border-subtle);
+  transition:all var(--transition-fast);
+}
+.github-link:hover{color:var(--text-primary);border-color:var(--border-glow);box-shadow:var(--shadow-glow)}
+.github-link svg{width:18px;height:18px}
+
+/* ========== HERO ========== */
+.hero{
+  position:relative;z-index:1;
+  text-align:center;padding:5rem 2rem 3rem;
+  max-width:800px;margin:0 auto;
+}
+.hero-badge{
+  display:inline-flex;align-items:center;gap:.4rem;
+  font-family:var(--font-mono);font-size:.75rem;font-weight:500;
+  color:var(--accent-blue);background:rgba(77,166,255,.08);
+  border:1px solid rgba(77,166,255,.15);border-radius:50px;
+  padding:.35rem .85rem;margin-bottom:1.5rem;
+}
+.hero-badge-dot{
+  width:6px;height:6px;border-radius:50%;background:var(--accent-green);
+  animation:pulse 2s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.hero h1{
+  font-size:clamp(2.2rem,5vw,3.2rem);font-weight:700;
+  line-height:1.15;margin-bottom:1rem;letter-spacing:-1px;
+}
+.hero h1 span{background:var(--gradient-hero);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{
+  color:var(--text-secondary);font-size:1.1rem;max-width:600px;margin:0 auto 2rem;
+  line-height:1.7;
+}
+.hero-actions{display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap}
+.btn{
+  font-family:var(--font-body);font-weight:600;font-size:.9rem;
+  padding:.65rem 1.5rem;border-radius:var(--radius-md);
+  cursor:pointer;border:none;text-decoration:none;
+  transition:all var(--transition-fast);
+  display:inline-flex;align-items:center;gap:.4rem;
+}
+.btn:focus-visible{outline:2px solid var(--accent-blue);outline-offset:2px}
+.btn-primary{
+  background:var(--accent-blue);color:#fff;
+  box-shadow:0 2px 8px rgba(77,166,255,.3);
+}
+.btn-primary:hover{background:#5db8ff;box-shadow:0 4px 16px rgba(77,166,255,.4);transform:translateY(-1px)}
+.btn-primary:active{transform:translateY(0)}
+.btn-secondary{
+  background:var(--bg-tertiary);color:var(--text-primary);
+  border:1px solid var(--border-subtle);
+}
+.btn-secondary:hover{border-color:var(--border-glow);box-shadow:var(--shadow-sm);background:var(--bg-secondary)}
+
+/* ========== SECTION TITLES ========== */
+.section{position:relative;z-index:1;padding:3rem 2rem;max-width:1200px;margin:0 auto}
+.section-label{
+  font-family:var(--font-mono);font-size:.7rem;font-weight:600;
+  text-transform:uppercase;letter-spacing:.15em;
+  color:var(--accent-blue);margin-bottom:.4rem;
+}
+.section-title{
+  font-size:clamp(1.5rem,3vw,1.9rem);font-weight:700;
+  margin-bottom:.75rem;letter-spacing:-.5px;
+}
+.section-desc{color:var(--text-secondary);max-width:600px;line-height:1.7;margin-bottom:2rem}
+
+/* ========== FEATURES GRID ========== */
+.features-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+  gap:1.25rem;margin-top:1rem;
+}
+.feature-card{
+  padding:1.5rem;border-radius:var(--radius-lg);
+  background:var(--bg-secondary);
+  border:1px solid var(--border-subtle);
+  transition:border-color var(--transition-fast),box-shadow var(--transition-fast);
+}
+.feature-card:hover{border-color:var(--border-glow);box-shadow:var(--shadow-md)}
+.feature-icon{
+  width:40px;height:40px;border-radius:var(--radius-sm);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.2rem;margin-bottom:1rem;
+  background:rgba(77,166,255,.08);
+}
+.feature-card h3{font-size:1rem;font-weight:600;margin-bottom:.4rem}
+.feature-card p{color:var(--text-secondary);font-size:.875rem;line-height:1.6}
+
+/* ========== USAGE CODE BLOCK ========== */
+.usage-block{
+  background:var(--bg-input);border:1px solid var(--border-subtle);
+  border-radius:var(--radius-lg);overflow:hidden;margin-top:1rem;
+}
+.usage-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:.65rem 1.25rem;background:var(--bg-tertiary);
+  border-bottom:1px solid var(--border-subtle);
+}
+.usage-dots{display:flex;gap:6px}
+.usage-dot{width:10px;height:10px;border-radius:50%}
+.usage-dot.r{background:#f87171}.usage-dot.y{background:#fbbf24}.usage-dot.g{background:#34d399}
+.usage-lang{font-family:var(--font-mono);font-size:.75rem;color:var(--text-muted)}
+.usage-body{
+  padding:1.25rem;overflow-x:auto;
+  font-family:var(--font-mono);font-size:.8rem;line-height:1.8;
+  color:var(--text-secondary);
+}
+.usage-body .kw{color:#c084fc}.usage-body .fn{color:#4da6ff}.usage-body .str{color:#26c97f}.usage-body .cm{color:var(--text-muted)}
+
+/* ========== TOOLBAR ========== */
+.toolbar-wrap{
+  position:sticky;top:60px;z-index:99;
+  background:color-mix(in srgb,var(--bg-primary) 90%,transparent);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-subtle);
+  padding:.5rem 2rem;
+  transition:background var(--transition-smooth),border-color var(--transition-smooth);
+}
+.toolbar{
+  max-width:1200px;margin:0 auto;
+  display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;
+}
+.toolbar-group{display:flex;gap:2px;padding:.25rem;background:var(--bg-tertiary);border-radius:var(--radius-sm)}
+.tool-btn{
+  background:none;border:none;color:var(--text-secondary);
+  font-family:var(--font-body);font-size:.8rem;font-weight:500;
+  padding:.4rem .75rem;border-radius:var(--radius-sm);cursor:pointer;
+  transition:all var(--transition-fast);
+  white-space:nowrap;display:flex;align-items:center;gap:.3rem;
+  min-height:36px;
+}
+.tool-btn:hover{color:var(--text-primary);background:var(--bg-secondary)}
+.tool-btn:focus-visible{outline:2px solid var(--accent-blue);outline-offset:-2px}
+.tool-btn.active{color:#fff;background:var(--accent-blue)}
+.tool-btn .icon{font-size:1rem;line-height:1}
+.toolbar-divider{width:1px;height:24px;background:var(--border-subtle);margin:0 .4rem}
+
+/* ========== INPUT PANELS ========== */
+.input-section{position:relative;z-index:1;padding:1rem 2rem 0;max-width:1200px;margin:0 auto}
+.input-panels{
+  display:grid;grid-template-columns:1fr 1fr;gap:1rem;
+}
+.input-panel{
+  display:flex;flex-direction:column;gap:.5rem;
+}
+.panel-header{
+  display:flex;align-items:center;justify-content:space-between;
+  font-family:var(--font-mono);font-size:.75rem;font-weight:500;
+  color:var(--text-muted);
+}
+.panel-label{display:flex;align-items:center;gap:.4rem}
+.panel-label .dot{width:8px;height:8px;border-radius:50%}
+.panel-label .dot.original{background:var(--accent-red)}
+.panel-label .dot.modified{background:var(--accent-green)}
+.panel-url{
+  display:flex;gap:.35rem;margin-top:.25rem;
+}
+.panel-url input{
+  flex:1;font-family:var(--font-mono);font-size:.75rem;
+  background:var(--bg-input);border:1px solid var(--border-subtle);
+  color:var(--text-secondary);padding:.35rem .6rem;
+  border-radius:var(--radius-sm);
+  transition:border-color var(--transition-fast);
+}
+.panel-url input:focus{outline:none;border-color:var(--accent-blue);box-shadow:0 0 0 3px rgba(77,166,255,.1)}
+.panel-url button{
+  background:var(--bg-tertiary);border:1px solid var(--border-subtle);
+  color:var(--text-secondary);font-family:var(--font-mono);font-size:.7rem;
+  padding:.35rem .65rem;border-radius:var(--radius-sm);cursor:pointer;
+  transition:all var(--transition-fast);white-space:nowrap;
+}
+.panel-url button:hover{color:var(--text-primary);border-color:var(--border-glow)}
+.panel-url button:disabled{opacity:.4;cursor:not-allowed}
+.textarea-wrap{
+  position:relative;flex:1;min-height:240px;
+}
+.textarea-wrap textarea{
+  width:100%;height:100%;min-height:240px;resize:vertical;
+  font-family:var(--font-mono);font-size:.82rem;line-height:1.65;
+  background:var(--bg-input);color:var(--text-primary);
+  border:1px solid var(--border-subtle);border-radius:var(--radius-md);
+  padding:1rem 1rem 1rem 3.25rem;tab-size:4;
+  transition:border-color var(--transition-fast),box-shadow var(--transition-fast);
+}
+.textarea-wrap textarea:focus{
+  outline:none;border-color:var(--accent-blue);
+  box-shadow:0 0 0 3px rgba(77,166,255,.1),0 0 20px rgba(77,166,255,.06);
+}
+.textarea-wrap textarea::placeholder{color:var(--text-muted)}
+.line-numbers{
+  position:absolute;left:0;top:0;bottom:0;width:2.75rem;
+  pointer-events:none;overflow:hidden;
+  font-family:var(--font-mono);font-size:.8rem;line-height:1.65;
+  color:var(--text-muted);text-align:right;
+  padding:1rem .75rem 1rem .5rem;user-select:none;
+}
+.drop-hint{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(77,166,255,.06);border:2px dashed var(--accent-blue);
+  border-radius:var(--radius-md);pointer-events:none;opacity:0;
+  transition:opacity var(--transition-fast);
+  font-size:.85rem;color:var(--accent-blue);font-weight:500;
+}
+.textarea-wrap.drag-over .drop-hint{opacity:1}
+.textarea-wrap.drag-over textarea{filter:brightness(.9)}
+
+/* ========== DIFF OUTPUT ========== */
+.diff-section{position:relative;z-index:1;padding:1rem 2rem 3rem;max-width:1200px;margin:0 auto}
+.diff-empty{
+  text-align:center;padding:4rem 2rem;color:var(--text-muted);
+}
+.diff-empty-icon{font-size:3rem;margin-bottom:.75rem;opacity:.4}
+.diff-empty p{font-size:.9rem}
+.diff-output{
+  background:var(--bg-input);border:1px solid var(--border-subtle);
+  border-radius:var(--radius-lg);overflow:hidden;
+  font-family:var(--font-mono);font-size:.8rem;line-height:1.65;
+  max-height:600px;overflow-y:auto;
+}
+.diff-output::-webkit-scrollbar{width:6px}
+.diff-output::-webkit-scrollbar-track{background:transparent}
+.diff-output::-webkit-scrollbar-thumb{background:var(--border-subtle);border-radius:3px}
+.diff-output::-webkit-scrollbar-thumb:hover{background:var(--border-glow)}
+
+/* Unified view */
+.diff-line{
+  display:flex;padding:0 .75rem;min-height:1.65em;align-items:flex-start;
+}
+.diff-line-num{
+  width:2.75rem;text-align:right;padding-right:.75rem;
+  color:var(--text-muted);user-select:none;flex-shrink:0;
+  font-size:.75rem;line-height:1.75;
+}
+.diff-line-content{
+  flex:1;white-space:pre-wrap;word-break:break-all;
+  padding:.1rem 0;
+}
+.diff-line.added{background:rgba(38,201,127,.06);border-left:3px solid var(--accent-green)}
+.diff-line.removed{background:rgba(248,113,113,.06);border-left:3px solid var(--accent-red)}
+.diff-line.added .diff-line-num{color:var(--accent-green)}
+.diff-line.removed .diff-line-num{color:var(--accent-red)}
+.diff-line.unchanged{opacity:.55}
+.diff-line.header-line{background:rgba(155,135,245,.04);color:var(--accent-purple);font-weight:500}
+.char-added{background:rgba(38,201,127,.2);border-radius:2px;padding:0 1px}
+.char-removed{background:rgba(248,113,113,.2);border-radius:2px;padding:0 1px;text-decoration:line-through}
+
+/* Side-by-side view */
+.diff-sidebyside{
+  display:grid;grid-template-columns:1fr 1fr;
+  font-family:var(--font-mono);font-size:.8rem;line-height:1.65;
+  max-height:600px;overflow-y:auto;
+}
+.diff-sidebyside::-webkit-scrollbar{width:6px}
+.diff-sidebyside::-webkit-scrollbar-track{background:transparent}
+.diff-sidebyside::-webkit-scrollbar-thumb{background:var(--border-subtle);border-radius:3px}
+.sbs-col{overflow:hidden}
+.sbs-col.left{border-right:1px solid var(--border-subtle)}
+.sbs-row{
+  display:grid;grid-template-columns:1fr 1fr;
+  min-height:1.65em;
+}
+.sbs-cell{
+  display:flex;padding:0 .5rem;align-items:flex-start;overflow:hidden;
+}
+.sbs-num{
+  width:2.25rem;text-align:right;padding-right:.5rem;
+  color:var(--text-muted);user-select:none;flex-shrink:0;
+  font-size:.75rem;line-height:1.75;
+}
+.sbs-text{flex:1;white-space:pre-wrap;word-break:break-all;padding:.1rem 0}
+.sbs-row .left.added-bg{background:rgba(248,113,113,.06)}
+.sbs-row .right.added-bg{background:rgba(38,201,127,.06)}
+.sbs-row .left.added-bg{border-left:3px solid var(--accent-red)}
+.sbs-row .right.added-bg{border-left:3px solid var(--accent-green)}
+.sbs-row .left.empty-bg{background:rgba(248,113,113,.03)}
+.sbs-row .right.empty-bg{background:rgba(38,201,127,.03)}
+
+/* ========== STATS BAR ========== */
+.stats-bar{
+  display:flex;align-items:center;gap:1.5rem;padding:.75rem 0;
+  font-family:var(--font-mono);font-size:.75rem;color:var(--text-muted);
+}
+.stat{display:flex;align-items:center;gap:.35rem}
+.stat-dot{width:8px;height:8px;border-radius:2px}
+.stat-dot.add{background:var(--accent-green)}
+.stat-dot.del{background:var(--accent-red)}
+.stat-dot.unc{background:var(--text-muted)}
+
+/* ========== FOOTER ========== */
+.footer{
+  position:relative;z-index:1;
+  border-top:1px solid var(--border-subtle);
+  padding:1.5rem 2rem;text-align:center;
+  color:var(--text-muted);font-size:.8rem;
+}
+.footer a{color:var(--accent-blue);text-decoration:none}
+.footer a:hover{text-decoration:underline}
+
+/* ========== TOAST ========== */
+.toast{
+  position:fixed;bottom:2rem;left:50%;transform:translateX(-50%) translateY(100px);
+  background:var(--bg-tertiary);color:var(--text-primary);
+  border:1px solid var(--border-glow);
+  padding:.65rem 1.25rem;border-radius:var(--radius-md);
+  font-family:var(--font-body);font-size:.85rem;font-weight:500;
+  box-shadow:var(--shadow-md);
+  transition:transform var(--transition-smooth);z-index:200;
+  pointer-events:none;
+}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast.success{border-color:var(--accent-green)}
+.toast.error{border-color:var(--accent-red)}
+
+/* ========== RESPONSIVE ========== */
+@media(max-width:768px){
+  .header{padding:0 1rem}
+  .input-panels{grid-template-columns:1fr}
+  .diff-sidebyside{grid-template-columns:1fr;max-height:400px}
+  .sbs-col.right{display:none}
+  .hero{padding:3rem 1rem 2rem}
+  .section{padding:2rem 1rem}
+  .toolbar-wrap{padding:.5rem 1rem}
+  .input-section{padding:1rem 1rem 0}
+  .diff-section{padding:1rem 1rem 2rem}
+  .toolbar{justify-content:flex-start}
+}
+
+@media(max-width:480px){
+  .header-nav{display:none}
+  .toolbar-group{width:100%;justify-content:center}
+  .features-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div class="grid-overlay"></div>
+<div class="particles" id="particles"></div>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-left">
+    <a href="#" class="logo">DiffCraft<span class="logo-cursor"></span></a>
+  </div>
+  <nav class="header-nav">
+    <a href="#about" class="nav-link active">项目介绍</a>
+    <a href="#usage" class="nav-link">用法</a>
+    <a href="#tool" class="nav-link">工具</a>
+  </nav>
+  <div class="header-right">
+    <button class="theme-toggle" id="themeToggle" aria-label="切换主题" title="切换亮色/暗色模式">◐</button>
+    <a href="https://github.com" class="github-link" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.387.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.73.083-.73 1.205.085 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.418-1.305.762-1.604-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12z"/></svg>
+      GitHub
+    </a>
+  </div>
+</header>
+
+<!-- HERO -->
+<section class="hero" id="about">
+  <div class="hero-badge">
+    <span class="hero-badge-dot"></span>
+    v1.0.0 · 开源免费
+  </div>
+  <h1>精准的<span>文本差异对比</span>引擎</h1>
+  <p>基于 Myers 差分算法，提供行级与字符级双重对比，支持并排/统一视图切换。文件拖拽、URL 抓取、一键复制，让文本比对从未如此高效。</p>
+  <div class="hero-actions">
+    <a href="#tool" class="btn btn-primary">开始对比</a>
+    <a href="#usage" class="btn btn-secondary">查看用法</a>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="section" id="features">
+  <div class="section-label">功能特性</div>
+  <h2 class="section-title">为什么选择 DiffCraft</h2>
+  <p class="section-desc">专为开发者打造的文本对比工具箱，兼顾精准与速度。</p>
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feature-icon">⊞</div>
+      <h3>双重对比粒度</h3>
+      <p>行级 diff 快速定位变动区域，字符级 diff 精准标出每处修改，行内差异一目了然。</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">⇔</div>
+      <h3>并排 / 统一视图</h3>
+      <p>经典双栏并排对比，或类 GitHub PR 的统一视图，一键切换，适配不同习惯。</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">↗</div>
+      <h3>多种输入方式</h3>
+      <p>文本框粘贴、拖拽文件自动读取、输入 URL 远程抓取，覆盖所有使用场景。</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">⚡</div>
+      <h3>实时防抖计算</h3>
+      <p>输入即对比，300ms 防抖确保流畅不卡顿，万行级文本也可轻松应对。</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">☀</div>
+      <h3>暗色 / 亮色模式</h3>
+      <p>默认暗色主题保护眼睛，可随时切换亮色模式，自动适配系统偏好。</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">↯</div>
+      <h3>零依赖部署</h3>
+      <p>单 HTML 文件，CDN 引入 jsdiff，拖入静态服务器或 GitHub Pages 即开即用。</p>
+    </div>
+  </div>
+</section>
+
+<!-- USAGE -->
+<section class="section" id="usage">
+  <div class="section-label">快速上手</div>
+  <h2 class="section-title">三种方式开始对比</h2>
+  <p class="section-desc">选择最适合你当前场景的输入方式。</p>
+  <div class="usage-block">
+    <div class="usage-header">
+      <div class="usage-dots"><span class="usage-dot r"></span><span class="usage-dot y"></span><span class="usage-dot g"></span></div>
+      <span class="usage-lang">Usage Guide</span>
+    </div>
+    <div class="usage-body">
+<span class="cm"># 方式一：直接粘贴</span>
+将原始文本粘贴到左侧，修改后文本粘贴到右侧，自动对比。
+
+<span class="cm"># 方式二：拖拽文件</span>
+将 <span class="str">.txt</span> <span class="str">.md</span> <span class="str">.js</span> <span class="str">.py</span> <span class="str">.json</span> <span class="str">.html</span> <span class="str">.css</span> 等文件拖入输入框，自动读取内容。
+
+<span class="cm"># 方式三：URL 抓取</span>
+输入框中填入 URL，点击 <span class="kw">Fetch</span> 按钮远程拉取文本内容。
+
+<span class="cm"># 工具栏操作</span>
+<span class="kw">视图切换</span>：并排 (Side-by-side) / 统一 (Unified)
+<span class="kw">粒度切换</span>：行级 (Line) / 字符级 (Char)
+<span class="kw">交换</span>：左右内容互换
+<span class="kw">复制</span>：复制对比结果到剪贴板
+<span class="kw">清除</span>：一键清空两个输入框
+    </div>
+  </div>
+</section>
+
+<!-- TOOLBAR -->
+<div class="toolbar-wrap" id="toolbarWrap">
+  <div class="toolbar">
+    <div class="toolbar-group" id="viewGroup">
+      <button class="tool-btn active" data-view="unified" title="统一视图">
+        <span class="icon">≡</span> 统一
+      </button>
+      <button class="tool-btn" data-view="sidebyside" title="并排视图">
+        <span class="icon">⊞</span> 并排
+      </button>
+    </div>
+    <div class="toolbar-divider"></div>
+    <div class="toolbar-group" id="granularityGroup">
+      <button class="tool-btn active" data-granularity="line" title="行级对比">
+        <span class="icon">▬</span> 行级
+      </button>
+      <button class="tool-btn" data-granularity="char" title="字符级对比">
+        <span class="icon">▯</span> 字符级
+      </button>
+    </div>
+    <div class="toolbar-divider"></div>
+    <button class="tool-btn" id="btnSwap" title="交换左右内容">
+      <span class="icon">⇄</span> 交换
+    </button>
+    <button class="tool-btn" id="btnCopy" title="复制差异结果">
+      <span class="icon">⧉</span> 复制
+    </button>
+    <button class="tool-btn" id="btnClear" title="清除所有内容">
+      <span class="icon">⌫</span> 清除
+    </button>
+  </div>
+</div>
+
+<!-- INPUT SECTION -->
+<section class="input-section" id="tool">
+  <div class="input-panels">
+    <!-- Left Panel: Original -->
+    <div class="input-panel">
+      <div class="panel-header">
+        <span class="panel-label"><span class="dot original"></span>原始文本</span>
+      </div>
+      <div class="panel-url">
+        <input type="url" id="urlLeft" placeholder="输入 URL 拉取文本…">
+        <button id="fetchLeft">Fetch</button>
+      </div>
+      <div class="textarea-wrap" id="wrapLeft">
+        <div class="line-numbers" id="lineNumLeft"></div>
+        <textarea id="textLeft" placeholder="粘贴原始文本，或拖拽文件到此处…&#10;&#10;支持的格式：.txt .md .js .py .json .html .css .xml .yaml .log"></textarea>
+        <div class="drop-hint">释放文件以读取</div>
+      </div>
+    </div>
+
+    <!-- Right Panel: Modified -->
+    <div class="input-panel">
+      <div class="panel-header">
+        <span class="panel-label"><span class="dot modified"></span>修改后文本</span>
+      </div>
+      <div class="panel-url">
+        <input type="url" id="urlRight" placeholder="输入 URL 拉取文本…">
+        <button id="fetchRight">Fetch</button>
+      </div>
+      <div class="textarea-wrap" id="wrapRight">
+        <div class="line-numbers" id="lineNumRight"></div>
+        <textarea id="textRight" placeholder="粘贴修改后文本，或拖拽文件到此处…&#10;&#10;支持的格式：.txt .md .js .py .json .html .css .xml .yaml .log"></textarea>
+        <div class="drop-hint">释放文件以读取</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DIFF OUTPUT -->
+<section class="diff-section">
+  <div class="stats-bar" id="statsBar" style="display:none">
+    <span class="stat"><span class="stat-dot add"></span>新增 <strong id="statAdd">0</strong></span>
+    <span class="stat"><span class="stat-dot del"></span>删除 <strong id="statDel">0</strong></span>
+    <span class="stat"><span class="stat-dot unc"></span>未变 <strong id="statUnc">0</strong></span>
+  </div>
+  <div class="diff-output" id="diffOutput" style="display:none"></div>
+  <div class="diff-sidebyside" id="diffSideBySide" style="display:none"></div>
+  <div class="diff-empty" id="diffEmpty">
+    <div class="diff-empty-icon">⊟</div>
+    <p>在两个文本框中输入内容，差异结果将在此展示</p>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <p>Built with <a href="https://github.com/kpdecker/jsdiff" target="_blank" rel="noopener">jsdiff</a> · Inspired by GitHub Diff View · <a href="#">DiffCraft</a> © 2026</p>
+</footer>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/diff@5.2.0/dist/diff.min.js"></script>
+<script>
+/* ========== PARTICLES ========== */
+(function(){
+  const container=document.getElementById('particles');
+  const colors=['rgba(77,166,255,.3)','rgba(155,135,245,.25)','rgba(38,201,127,.2)'];
+  for(let i=0;i<30;i++){
+    const p=document.createElement('div');
+    p.className='particle';
+    const size=Math.random()*3+1;
+    p.style.cssText=`
+      width:${size}px;height:${size}px;left:${Math.random()*100}%;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      animation-duration:${Math.random()*12+8}s;
+      animation-delay:${Math.random()*10}s;
+    `;
+    container.appendChild(p);
+  }
+})();
+
+/* ========== THEME ========== */
+const themeToggle=document.getElementById('themeToggle');
+themeToggle.addEventListener('click',()=>{
+  const html=document.documentElement;
+  const next=html.dataset.theme==='dark'?'light':'dark';
+  html.dataset.theme=next;
+  themeToggle.textContent=next==='dark'?'◐':'◑';
+  localStorage.setItem('diffcraft-theme',next);
+});
+(function(){
+  const saved=localStorage.getItem('diffcraft-theme')||'dark';
+  document.documentElement.dataset.theme=saved;
+  themeToggle.textContent=saved==='dark'?'◐':'◑';
+})();
+
+/* ========== SMOOTH SCROLL NAV ========== */
+document.querySelectorAll('.nav-link').forEach(link=>{
+  link.addEventListener('click',e=>{
+    e.preventDefault();
+    const target=document.querySelector(link.getAttribute('href'));
+    if(target)target.scrollIntoView({behavior:'smooth',block:'start'});
+  });
+});
+
+/* ========== HIGHLIGHT ACTIVE NAV ========== */
+const sections=document.querySelectorAll('section[id]');
+const navLinks=document.querySelectorAll('.nav-link');
+const observer=new IntersectionObserver(entries=>{
+  entries.forEach(entry=>{
+    if(entry.isIntersecting){
+      navLinks.forEach(l=>l.classList.remove('active'));
+      const match=document.querySelector(`.nav-link[href="#${entry.target.id}"]`);
+      if(match)match.classList.add('active');
+    }
+  });
+},{threshold:.3});
+sections.forEach(s=>observer.observe(s));
+
+/* ========== TOAST ========== */
+function showToast(msg,type=''){
+  const toast=document.getElementById('toast');
+  toast.textContent=msg;toast.className='toast show '+type;
+  clearTimeout(toast._t);toast._t=setTimeout(()=>toast.classList.remove('show'),2000);
+}
+
+/* ========== DOM REFS ========== */
+const textLeft=document.getElementById('textLeft');
+const textRight=document.getElementById('textRight');
+const wrapLeft=document.getElementById('wrapLeft');
+const wrapRight=document.getElementById('wrapRight');
+const lineNumLeft=document.getElementById('lineNumLeft');
+const lineNumRight=document.getElementById('lineNumRight');
+const diffOutput=document.getElementById('diffOutput');
+const diffSideBySide=document.getElementById('diffSideBySide');
+const diffEmpty=document.getElementById('diffEmpty');
+const statsBar=document.getElementById('statsBar');
+const statAdd=document.getElementById('statAdd');
+const statDel=document.getElementById('statDel');
+const statUnc=document.getElementById('statUnc');
+
+let currentView='unified';
+let currentGranularity='line';
+
+/* ========== LINE NUMBERS ========== */
+function updateLineNumbers(textarea,lineNumEl){
+  const lines=textarea.value.split('\n');
+  lineNumEl.textContent=Array.from({length:Math.max(lines.length,1)},(_,i)=>i+1).join('\n');
+}
+textLeft.addEventListener('input',()=>updateLineNumbers(textLeft,lineNumLeft));
+textRight.addEventListener('input',()=>updateLineNumbers(textRight,lineNumRight));
+textLeft.addEventListener('scroll',()=>{lineNumLeft.scrollTop=textLeft.scrollTop});
+textRight.addEventListener('scroll',()=>{lineNumRight.scrollTop=textRight.scrollTop});
+
+/* ========== DRAG & DROP ========== */
+function setupDragDrop(wrap,textarea){
+  ['dragenter','dragover'].forEach(ev=>{
+    wrap.addEventListener(ev,e=>{e.preventDefault();wrap.classList.add('drag-over')});
+  });
+  ['dragleave','drop'].forEach(ev=>{
+    wrap.addEventListener(ev,e=>{e.preventDefault();wrap.classList.remove('drag-over')});
+  });
+  wrap.addEventListener('drop',async e=>{
+    const file=e.dataTransfer.files[0];
+    if(!file)return;
+    const ext=file.name.split('.').pop().toLowerCase();
+    const allowed=['txt','md','js','ts','py','json','html','css','xml','yaml','yml','log','csv','sh','bat','toml','ini','cfg'];
+    if(!allowed.includes(ext)){showToast('不支持的文件格式','error');return}
+    try{
+      const text=await file.text();
+      textarea.value=text;
+      textarea.dispatchEvent(new Event('input'));
+      updateLineNumbers(textarea,textarea===textLeft?lineNumLeft:lineNumRight);
+      showToast(`已读取 ${file.name}`,'success');
+    }catch(e){showToast('文件读取失败','error');}
+  });
+}
+setupDragDrop(wrapLeft,textLeft);
+setupDragDrop(wrapRight,textRight);
+
+/* ========== URL FETCH ========== */
+async function fetchURL(url,textarea,lineNumEl,btn){
+  if(!url.trim())return;
+  btn.disabled=true;btn.textContent='...';
+  try{
+    const proxy='https://api.allorigins.win/raw?url=';
+    const resp=await fetch(proxy+encodeURIComponent(url));
+    if(!resp.ok)throw new Error('HTTP '+resp.status);
+    const text=await resp.text();
+    textarea.value=text;
+    textarea.dispatchEvent(new Event('input'));
+    updateLineNumbers(textarea,lineNumEl);
+    showToast('抓取成功','success');
+  }catch(e){
+    showToast('抓取失败: '+e.message,'error');
+  }finally{btn.disabled=false;btn.textContent='Fetch'}
+}
+document.getElementById('fetchLeft').addEventListener('click',()=>
+  fetchURL(document.getElementById('urlLeft').value,textLeft,lineNumLeft,document.getElementById('fetchLeft')));
+document.getElementById('fetchRight').addEventListener('click',()=>
+  fetchURL(document.getElementById('urlRight').value,textRight,lineNumRight,document.getElementById('fetchRight')));
+
+/* ========== TOOLBAR ========== */
+document.querySelectorAll('#viewGroup .tool-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('#viewGroup .tool-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentView=btn.dataset.view;
+    runDiff();
+  });
+});
+document.querySelectorAll('#granularityGroup .tool-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('#granularityGroup .tool-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentGranularity=btn.dataset.granularity;
+    runDiff();
+  });
+});
+document.getElementById('btnSwap').addEventListener('click',()=>{
+  const tmp=textLeft.value;
+  textLeft.value=textRight.value;
+  textRight.value=tmp;
+  updateLineNumbers(textLeft,lineNumLeft);
+  updateLineNumbers(textRight,lineNumRight);
+  const urlTmp=document.getElementById('urlLeft').value;
+  document.getElementById('urlLeft').value=document.getElementById('urlRight').value;
+  document.getElementById('urlRight').value=urlTmp;
+  runDiff();
+  showToast('已交换');
+});
+document.getElementById('btnClear').addEventListener('click',()=>{
+  textLeft.value='';textRight.value='';
+  document.getElementById('urlLeft').value='';document.getElementById('urlRight').value='';
+  updateLineNumbers(textLeft,lineNumLeft);
+  updateLineNumbers(textRight,lineNumRight);
+  runDiff();
+  showToast('已清除');
+});
+document.getElementById('btnCopy').addEventListener('click',()=>{
+  const l=textLeft.value;const r=textRight.value;
+  if(!l&&!r){showToast('无内容可复制','error');return}
+  const patch=Diff.structuredPatch('original','modified',l,r,'','',{context:999999});
+  navigator.clipboard.writeText(patch.hunks.map(h=>h.lines.join('\n')).join('\n')).then(
+    ()=>showToast('已复制到剪贴板','success'),
+    ()=>showToast('复制失败','error')
+  );
+});
+
+/* ========== DIFF ENGINE ========== */
+function escapeHTML(str){
+  const div=document.createElement('div');div.textContent=str;return div.innerHTML;
+}
+
+function buildCharDiff(oldStr,newStr){
+  const diffs=Diff.diffChars(oldStr,newStr);
+  let oldHTML='',newHTML='';
+  diffs.forEach(part=>{
+    const esc=escapeHTML(part.value);
+    if(part.added){newHTML+=`<span class="char-added">${esc}</span>`}
+    else if(part.removed){oldHTML+=`<span class="char-removed">${esc}</span>`}
+    else{oldHTML+=esc;newHTML+=esc}
+  });
+  return{oldHTML,newHTML};
+}
+
+function runDiff(){
+  const l=textLeft.value;const r=textRight.value;
+  if(!l&&!r){
+    diffOutput.style.display='none';diffSideBySide.style.display='none';
+    diffEmpty.style.display='';statsBar.style.display='none';return;
+  }
+  diffEmpty.style.display='none';
+
+  const lineDiffs=Diff.diffLines(l,r);
+  let addCount=0,delCount=0,uncCount=0;
+
+  if(currentView==='unified'){
+    let html='';let oldLine=1,newLine=1;
+    lineDiffs.forEach(part=>{
+      const lines=part.value.replace(/\n$/,'').split('\n');
+      lines.forEach((line,i)=>{
+        const isLast=i===lines.length-1;
+        if(part.added){
+          addCount++;
+          let content=escapeHTML(line);
+          html+=`<div class="diff-line added"><span class="diff-line-num">${newLine++}</span><span class="diff-line-content">+ ${content}</span></div>`;
+          if(!isLast)html+='\n';
+        }else if(part.removed){
+          delCount++;
+          let content=escapeHTML(line);
+          html+=`<div class="diff-line removed"><span class="diff-line-num">${oldLine++}</span><span class="diff-line-content">- ${content}</span></div>`;
+          if(!isLast)html+='\n';
+        }else{
+          lines.forEach(l2=>{
+            uncCount++;
+            html+=`<div class="diff-line unchanged"><span class="diff-line-num">${oldLine++}</span><span class="diff-line-content">  ${escapeHTML(l2)}</span></div>`;
+          });
+          newLine+=lines.length;
+        }
+      });
+    });
+    diffOutput.innerHTML=html||'<div class="diff-line unchanged"><span class="diff-line-content">无差异</span></div>';
+    diffOutput.style.display='';diffSideBySide.style.display='none';
+  }else{
+    // Side-by-side view
+    const leftLines=[],rightLines=[];
+    lineDiffs.forEach(part=>{
+      const lines=part.value.replace(/\n$/,'').split('\n');
+      lines.forEach(line=>{
+        if(part.added){rightLines.push({type:'added',text:line});addCount++}
+        else if(part.removed){leftLines.push({type:'removed',text:line});delCount++}
+        else{leftLines.push({type:'unchanged',text:line});rightLines.push({type:'unchanged',text:line});uncCount++}
+      });
+    });
+
+    // Align: pad shorter side with empty lines
+    const maxLen=Math.max(leftLines.length,rightLines.length);
+    while(leftLines.length<maxLen)leftLines.push({type:'empty',text:''});
+    while(rightLines.length<maxLen)rightLines.push({type:'empty',text:''});
+
+    let html='';let lNum=0,rNum=0;
+    for(let i=0;i<maxLen;i++){
+      const lItem=leftLines[i],rItem=rightLines[i];
+      const lType=lItem.type,rType=rItem.type;
+
+      // Actually we should show lines more smartly.
+      // For true side-by-side aligned, we need to sync added/removed.
+    }
+
+    // Better side-by-side: build from unified diffs and pair them
+    const leftOut=[],rightOut=[];
+    let li=0,ri=0;
+    lineDiffs.forEach(part=>{
+      const lines=part.value.replace(/\n$/,'').split('\n');
+      lines.forEach(()=>{
+        if(part.added){
+          leftOut.push({type:'empty',num:''});
+          rightOut.push({type:'added',num:++ri});
+        }else if(part.removed){
+          leftOut.push({type:'removed',num:++li});
+          rightOut.push({type:'empty',num:''});
+        }else{
+          li++;ri++;
+          leftOut.push({type:'unchanged',num:li});
+          rightOut.push({type:'unchanged',num:ri});
+        }
+      });
+    });
+
+    // Now we have paired arrays. But both have same type per pair.
+    // Let's rebuild with actual text.
+    const pairedLeft=[],pairedRight=[];
+    let lIdx=0,rIdx=0;
+    const allLeft=l.split('\n');const allRight=r.split('\n');
+    lineDiffs.forEach(part=>{
+      const lines=part.value.replace(/\n$/,'').split('\n');
+      lines.forEach(line=>{
+        if(part.added){
+          pairedLeft.push({type:'empty',text:'',charHTML:''});
+          pairedRight.push({type:'added',text:line,charHTML:escapeHTML(line)});
+        }else if(part.removed){
+          pairedLeft.push({type:'removed',text:line,charHTML:escapeHTML(line)});
+          pairedRight.push({type:'empty',text:'',charHTML:''});
+        }else{
+          pairedLeft.push({type:'unchanged',text:line,charHTML:escapeHTML(line)});
+          pairedRight.push({type:'unchanged',text:line,charHTML:escapeHTML(line)});
+        }
+      });
+    });
+
+    let lRowNum=0,rRowNum=0;
+    html='<div class="sbs-col left">';
+    pairedLeft.forEach(item=>{
+      const num=item.type!=='empty'?++lRowNum:'';
+      let cls='sbs-cell';
+      if(item.type==='removed')cls+=' added-bg';
+      if(item.type==='empty')cls+=' empty-bg';
+      const prefix=item.type==='removed'?'- ':(item.type==='empty'?'':'  ');
+      html+=`<div class="${cls}"><span class="sbs-num">${num}</span><span class="sbs-text">${prefix}${item.charHTML}</span></div>`;
+    });
+    html+='</div><div class="sbs-col right">';
+    pairedRight.forEach(item=>{
+      const num=item.type!=='empty'?++rRowNum:'';
+      let cls='sbs-cell';
+      if(item.type==='added')cls+=' added-bg';
+      if(item.type==='empty')cls+=' empty-bg';
+      const prefix=item.type==='added'?'+ ':(item.type==='empty'?'':'  ');
+      html+=`<div class="${cls}"><span class="sbs-num">${num}</span><span class="sbs-text">${prefix}${item.charHTML}</span></div>`;
+    });
+    html+='</div>';
+    diffSideBySide.innerHTML=html;
+    diffOutput.style.display='none';diffSideBySide.style.display='grid';
+  }
+
+  // Stats
+  statAdd.textContent=addCount;
+  statDel.textContent=delCount;
+  statUnc.textContent=uncCount;
+  statsBar.style.display='';
+
+  // Sync scroll for side-by-side
+  if(currentView==='sidebyside'){
+    const leftCol=diffSideBySide.querySelector('.sbs-col.left');
+    const rightCol=diffSideBySide.querySelector('.sbs-col.right');
+    let syncing=false;
+    leftCol.addEventListener('scroll',()=>{if(!syncing){syncing=true;rightCol.scrollTop=leftCol.scrollTop;syncing=false}});
+    rightCol.addEventListener('scroll',()=>{if(!syncing){syncing=true;leftCol.scrollTop=rightCol.scrollTop;syncing=false}});
+  }
+}
+
+// Character-level diff enhancement (runs on top of line diff)
+function runCharDiff(){
+  const l=textLeft.value;const r=textRight.value;
+  if(!l&&!r)return runDiff();
+
+  const lineDiffs=Diff.diffLines(l,r);
+  const paired=[];let lIdx=0,rIdx=0;
+  const leftAll=l.split('\n'),rightAll=r.split('\n');
+
+  lineDiffs.forEach(part=>{
+    const lines=part.value.replace(/\n$/,'').split('\n');
+    lines.forEach(line=>{
+      if(part.added){
+        paired.push({left:'',right:line,type:'added'});
+      }else if(part.removed){
+        paired.push({left:line,right:'',type:'removed'});
+      }else{
+        paired.push({left:line,right:line,type:'unchanged'});
+      }
+    });
+  });
+
+  let addCount=0,delCount=0,uncCount=0;
+
+  if(currentView==='unified'){
+    let html='';let oldNum=1,newNum=1;
+    paired.forEach(p=>{
+      if(p.type==='added'){
+        addCount++;
+        html+=`<div class="diff-line added"><span class="diff-line-num">${newNum++}</span><span class="diff-line-content">+ ${escapeHTML(p.right)}</span></div>`;
+      }else if(p.type==='removed'){
+        delCount++;
+        html+=`<div class="diff-line removed"><span class="diff-line-num">${oldNum++}</span><span class="diff-line-content">- ${escapeHTML(p.left)}</span></div>`;
+      }else{
+        const cd=buildCharDiff(p.left,p.right);
+        uncCount++;
+        html+=`<div class="diff-line unchanged"><span class="diff-line-num">${oldNum++}</span><span class="diff-line-content">  ${cd.oldHTML}</span></div>`;
+        newNum++;
+      }
+    });
+    diffOutput.innerHTML=html||'<div class="diff-line unchanged"><span class="diff-line-content">无差异</span></div>';
+    diffOutput.style.display='';diffSideBySide.style.display='none';
+  }else{
+    let html='<div class="sbs-col left">';let lNum=0,rNum=0;
+    paired.forEach(p=>{
+      if(p.type==='added'){
+        html+=`<div class="sbs-cell empty-bg"><span class="sbs-num"></span><span class="sbs-text"></span></div>`;
+      }else if(p.type==='removed'){
+        lNum++;
+        html+=`<div class="sbs-cell added-bg"><span class="sbs-num">${lNum}</span><span class="sbs-text">- ${escapeHTML(p.left)}</span></div>`;
+      }else{
+        lNum++;
+        const cd=buildCharDiff(p.left,p.right);
+        html+=`<div class="sbs-cell"><span class="sbs-num">${lNum}</span><span class="sbs-text">  ${cd.oldHTML}</span></div>`;
+      }
+    });
+    html+='</div><div class="sbs-col right">';
+    paired.forEach(p=>{
+      if(p.type==='added'){
+        rNum++;
+        html+=`<div class="sbs-cell added-bg"><span class="sbs-num">${rNum}</span><span class="sbs-text">+ ${escapeHTML(p.right)}</span></div>`;
+      }else if(p.type==='removed'){
+        html+=`<div class="sbs-cell empty-bg"><span class="sbs-num"></span><span class="sbs-text"></span></div>`;
+      }else{
+        rNum++;
+        const cd=buildCharDiff(p.left,p.right);
+        html+=`<div class="sbs-cell"><span class="sbs-num">${rNum}</span><span class="sbs-text">  ${cd.newHTML}</span></div>`;
+      }
+    });
+    html+='</div>';
+    diffSideBySide.innerHTML=html;
+    diffOutput.style.display='none';diffSideBySide.style.display='grid';
+  }
+
+  // Count stats from paired
+  addCount=paired.filter(p=>p.type==='added').length;
+  delCount=paired.filter(p=>p.type==='removed').length;
+  uncCount=paired.filter(p=>p.type==='unchanged').length;
+  statAdd.textContent=addCount;statDel.textContent=delCount;statUnc.textContent=uncCount;
+  statsBar.style.display='';
+}
+
+// Wrapper that picks granularity
+function runDiffWithGranularity(){
+  if(currentGranularity==='char')runCharDiff();
+  else runDiff();
+}
+
+// Override runDiff
+const _runDiff=runDiff;
+runDiff=runDiffWithGranularity;
+
+// Debounced input
+let debounceTimer;
+function debouncedDiff(){
+  clearTimeout(debounceTimer);
+  debounceTimer=setTimeout(runDiff,300);
+}
+textLeft.addEventListener('input',debouncedDiff);
+textRight.addEventListener('input',debouncedDiff);
+
+// Initial line numbers
+updateLineNumbers(textLeft,lineNumLeft);
+updateLineNumbers(textRight,lineNumRight);
+</script>
+</body>
+</html>
