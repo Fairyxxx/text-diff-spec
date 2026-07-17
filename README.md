@@ -1,13 +1,4 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: e066e2c279c31e9848da59eaf3379606_bac3d84681c511f18a64525400826444
-    ReservedCode1: DKrhDX97SbDPUDINXKdfw2ajsdRp9amRtokYFGt+Kw05l+d4l+/3+43Ej8eyi0tRftoygmd+Ns7FeCBuEpRnppEjQBQsk0ON7n2O7iRuDV/I/SEWBWkhAuNZgHddHcIsfJ+SAl5emkc02Q9yOpcu4kjIdQcV0eaZlYqLo8XBQ+u9oj7Ti1Fz+vIB/0k=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: e066e2c279c31e9848da59eaf3379606_bac3d84681c511f18a64525400826444
-    ReservedCode2: DKrhDX97SbDPUDINXKdfw2ajsdRp9amRtokYFGt+Kw05l+d4l+/3+43Ej8eyi0tRftoygmd+Ns7FeCBuEpRnppEjQBQsk0ON7n2O7iRuDV/I/SEWBWkhAuNZgHddHcIsfJ+SAl5emkc02Q9yOpcu4kjIdQcV0eaZlYqLo8XBQ+u9oj7Ti1Fz+vIB/0k=
----
+
 
 # DiffCraft
 
@@ -115,4 +106,4 @@ npx http-server -p 8080
 ## License
 
 MIT © 2026 DiffCraft
-*（内容由AI生成，仅供参考）*
+
